@@ -23,6 +23,8 @@ import ru.practicum.shareit.user.model.User;
 import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -53,8 +55,23 @@ public class ItemServiceImpl implements ItemService {
     public List<ItemExtraInfoDto> getAllItemsByUserId(Long userId) {
         getUserOrThrow(userId);
         log.debug("Получение всех вещей пользователя с id {}", userId);
-        return itemRepository.findByOwner_Id(userId).stream()
-                .map(item -> toDetailsDto(item, true))
+        List<Item> items = itemRepository.findByOwner_Id(userId);
+        if (items.isEmpty()) {
+            return List.of();
+        }
+        List<Long> itemIds = items.stream().map(Item::getId).toList();
+
+        Map<Long, List<Booking>> bookingsByItemId = bookingRepository
+                .findByItem_IdInAndStatusOrderByStartAsc(itemIds, BookingStatus.APPROVED).stream()
+                .collect(Collectors.groupingBy(b -> b.getItem().getId()));
+        Map<Long, List<Comment>> commentsByItemId = commentRepository.findByItemIdIn(itemIds).stream()
+                .collect(Collectors.groupingBy(c -> c.getItem().getId()));
+
+        return items.stream()
+                .map(item -> toExtraInfoDto(
+                        item,
+                        bookingsByItemId.getOrDefault(item.getId(), List.of()),
+                        commentsByItemId.getOrDefault(item.getId(), List.of())))
                 .toList();
     }
 
@@ -133,10 +150,15 @@ public class ItemServiceImpl implements ItemService {
     }
 
     private ItemExtraInfoDto toDetailsDto(Item item, boolean withBookings) {
-        LocalDateTime now = LocalDateTime.now();
         List<Booking> bookings = withBookings
                 ? bookingRepository.findByItem_IdAndStatus(item.getId(), BookingStatus.APPROVED)
                 : List.of();
+        List<Comment> comments = commentRepository.findByItemId(item.getId());
+        return toExtraInfoDto(item, bookings, comments);
+    }
+
+    private ItemExtraInfoDto toExtraInfoDto(Item item, List<Booking> bookings, List<Comment> comments) {
+        LocalDateTime now = LocalDateTime.now();
 
         BookingHalfDto last = bookings.stream()
                 .filter(b -> b.getStart().isBefore(now))
@@ -149,9 +171,9 @@ public class ItemServiceImpl implements ItemService {
                 .map(BookingMapper::toShortDto)
                 .orElse(null);
 
-        List<CommentDto> comments = commentRepository.findByItemId(item.getId()).stream()
+        List<CommentDto> commentDtos = comments.stream()
                 .map(ItemMapper::toCommentDto)
                 .toList();
-        return ItemMapper.toItemExtraInfoDto(item, last, next, comments);
+        return ItemMapper.toItemExtraInfoDto(item, last, next, commentDtos);
     }
 }

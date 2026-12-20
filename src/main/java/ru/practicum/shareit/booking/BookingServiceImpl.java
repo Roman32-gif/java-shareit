@@ -37,8 +37,7 @@ public class BookingServiceImpl implements BookingService {
     @Transactional
     public BookingDto create(BookingCreateDto dto, Long userId) {
         User booker = getUserOrThrow(userId);
-        Item item = itemRepository.findById(dto.getItemId())
-                .orElseThrow(() -> new NotFoundException("Вещь с id " + dto.getItemId() + " не найдена"));
+        Item item = getItemOrThrow(dto.getItemId());
 
         if (!Boolean.TRUE.equals(item.getAvailable())) {
             throw new IllegalArgumentException("Вещь с id " + item.getId() + " недоступна для бронирования");
