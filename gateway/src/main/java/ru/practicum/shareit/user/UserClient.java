@@ -14,7 +14,7 @@ import ru.practicum.shareit.user.dto.UserDto;
 @Service
 public class UserClient extends BaseClient {
 
-    private final static String API_PREFIX = "/users";
+    private static final String API_PREFIX = "/users";
 
     @Autowired
     public UserClient(@Value("${shareit-server.url}") String serverUrl, RestTemplateBuilder builder) {
