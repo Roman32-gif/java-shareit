@@ -10,6 +10,8 @@ import org.springframework.web.bind.annotation.*;
 import ru.practicum.shareit.item.dto.CommentDto;
 import ru.practicum.shareit.item.dto.ItemDto;
 
+import java.util.List;
+
 @RestController
 @RequestMapping("/items")
 @RequiredArgsConstructor
@@ -53,6 +55,9 @@ public class ItemController {
     @GetMapping("/search")
     public ResponseEntity<Object> searchItem(
             @RequestParam("text") String text) {
+        if (text.isBlank()) {
+            return ResponseEntity.ok(List.of());
+        }
         return itemClient.searchItem(text);
     }
 

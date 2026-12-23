@@ -10,6 +10,8 @@ import ru.practicum.shareit.booking.dto.BookingCreateDto;
 import ru.practicum.shareit.booking.dto.BookingDto;
 import ru.practicum.shareit.booking.model.Booking;
 import ru.practicum.shareit.booking.model.BookingStatus;
+import ru.practicum.shareit.exceptions.ForbiddenException;
+import ru.practicum.shareit.exceptions.NotFoundException;
 import ru.practicum.shareit.item.ItemRepository;
 import ru.practicum.shareit.item.model.Item;
 import ru.practicum.shareit.user.UserRepository;
@@ -19,7 +21,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 import static org.hibernate.validator.internal.util.Contracts.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.*;
 
 @SpringBootTest
 @Transactional
@@ -163,5 +165,224 @@ public class BookingServiceImplTest {
         booking.setEnd(LocalDateTime.now().plusDays(3));
         booking.setStatus(BookingStatus.WAITING);
         return bookingRepository.save(booking);
+    }
+
+    @Test
+    void create_WithUnavailableItem_ThrowsException() {
+        User owner = createUser("Owner", "owner@example.com");
+        User booker = createUser("Booker", "booker@example.com");
+        Item item = createItem(owner, "Drill");
+
+        item.setAvailable(false);
+        itemRepository.save(item);
+
+        BookingCreateDto dto = new BookingCreateDto();
+        dto.setItemId(item.getId());
+        dto.setStart(LocalDateTime.now().plusDays(1));
+        dto.setEnd(LocalDateTime.now().plusDays(2));
+
+        assertThrows(IllegalArgumentException.class,
+                () -> bookingService.create(dto, booker.getId()));
+    }
+
+    @Test
+    void create_WithOwnItem_ThrowsException() {
+        User owner = createUser("Owner", "owner@example.com");
+        Item item = createItem(owner, "Drill");
+
+        BookingCreateDto dto = new BookingCreateDto();
+        dto.setItemId(item.getId());
+        dto.setStart(LocalDateTime.now().plusDays(1));
+        dto.setEnd(LocalDateTime.now().plusDays(2));
+
+        assertThrows(NotFoundException.class,
+                () -> bookingService.create(dto, owner.getId()));
+    }
+
+    @Test
+    void create_WithInvalidDates_ThrowsException() {
+        User owner = createUser("Owner", "owner@example.com");
+        User booker = createUser("Booker", "booker@example.com");
+        Item item = createItem(owner, "Drill");
+
+        BookingCreateDto dto = new BookingCreateDto();
+        dto.setItemId(item.getId());
+        dto.setStart(LocalDateTime.now().plusDays(2));
+        dto.setEnd(LocalDateTime.now().plusDays(1));
+
+        assertThrows(IllegalArgumentException.class,
+                () -> bookingService.create(dto, booker.getId()));
+    }
+
+    @Test
+    void create_WithUnknownUser_ThrowsException() {
+        BookingCreateDto dto = new BookingCreateDto();
+
+        assertThrows(NotFoundException.class,
+                () -> bookingService.create(dto, Long.MAX_VALUE));
+    }
+
+    @Test
+    void create_WithUnknownItem_ThrowsException() {
+        User booker = createUser("Booker", "booker@example.com");
+
+        BookingCreateDto dto = new BookingCreateDto();
+        dto.setItemId(Long.MAX_VALUE);
+
+        assertThrows(NotFoundException.class,
+                () -> bookingService.create(dto, booker.getId()));
+    }
+
+    @Test
+    void approveBooking_ByNonOwner_ThrowsException() {
+        User owner = createUser("Owner", "owner@example.com");
+        User booker = createUser("Booker", "booker@example.com");
+        Item item = createItem(owner, "Drill");
+        Booking booking = createBooking(item, booker);
+
+        assertThrows(ForbiddenException.class,
+                () -> bookingService.approveBooking(
+                        booking.getId(), booker.getId(), true));
+    }
+
+    @Test
+    void approveBooking_AlreadyProcessed_ThrowsException() {
+        User owner = createUser("Owner", "owner@example.com");
+        User booker = createUser("Booker", "booker@example.com");
+        Item item = createItem(owner, "Drill");
+        Booking booking = createBooking(item, booker);
+
+        booking.setStatus(BookingStatus.APPROVED);
+        bookingRepository.save(booking);
+
+        assertThrows(IllegalArgumentException.class,
+                () -> bookingService.approveBooking(
+                        booking.getId(), owner.getId(), true));
+    }
+
+    @Test
+    void approveBooking_Rejected_ReturnsRejectedStatus() {
+        User owner = createUser("Owner", "owner@example.com");
+        User booker = createUser("Booker", "booker@example.com");
+        Item item = createItem(owner, "Drill");
+        Booking booking = createBooking(item, booker);
+
+        BookingDto result = bookingService.approveBooking(
+                booking.getId(), owner.getId(), false);
+
+        assertEquals(BookingStatus.REJECTED, result.getStatus());
+    }
+
+    @Test
+    void getBookingById_WithUnknownBooking_ThrowsException() {
+        User user = createUser("User", "user@example.com");
+
+        assertThrows(NotFoundException.class,
+                () -> bookingService.getBookingById(
+                        Long.MAX_VALUE, user.getId()));
+    }
+
+    @Test
+    void getBookingById_ByUnrelatedUser_ThrowsException() {
+        User owner = createUser("Owner", "owner@example.com");
+        User booker = createUser("Booker", "booker@example.com");
+        User stranger = createUser("Stranger", "stranger@example.com");
+
+        Item item = createItem(owner, "Drill");
+        Booking booking = createBooking(item, booker);
+
+        assertThrows(NotFoundException.class,
+                () -> bookingService.getBookingById(
+                        booking.getId(), stranger.getId()));
+    }
+
+    @Test
+    void getBookingById_ByOwner_ReturnsBooking() {
+        User owner = createUser("Owner", "owner@example.com");
+        User booker = createUser("Booker", "booker@example.com");
+        Item item = createItem(owner, "Drill");
+        Booking booking = createBooking(item, booker);
+
+        BookingDto result = bookingService.getBookingById(
+                booking.getId(), owner.getId());
+
+        assertEquals(booking.getId(), result.getId());
+    }
+
+    @Test
+    void getAllBookings_WithInvalidState_ThrowsException() {
+        User user = createUser("User", "user@example.com");
+
+        assertThrows(IllegalArgumentException.class,
+                () -> bookingService.getAllBookingsByUserId(
+                        user.getId(), "UNKNOWN"));
+    }
+
+    @Test
+    void getAllBookingsByUserId_FiltersByState() {
+        User owner = createUser("Owner", "owner@example.com");
+        User booker = createUser("Booker", "booker@example.com");
+        Item item = createItem(owner, "Drill");
+        Booking booking = createBooking(item, booker);
+
+        Long userId = booker.getId();
+
+        assertEquals(1, bookingService
+                .getAllBookingsByUserId(userId, "FUTURE").size());
+
+        assertEquals(1, bookingService
+                .getAllBookingsByUserId(userId, "WAITING").size());
+
+        assertTrue(bookingService
+                .getAllBookingsByUserId(userId, "CURRENT").isEmpty());
+
+        assertTrue(bookingService
+                .getAllBookingsByUserId(userId, "PAST").isEmpty());
+
+        assertTrue(bookingService
+                .getAllBookingsByUserId(userId, "REJECTED").isEmpty());
+
+        booking.setStatus(BookingStatus.REJECTED);
+        bookingRepository.save(booking);
+
+        assertEquals(1, bookingService
+                .getAllBookingsByUserId(userId, "REJECTED").size());
+
+        assertTrue(bookingService
+                .getAllBookingsByUserId(userId, "WAITING").isEmpty());
+    }
+
+    @Test
+    void getAllBookingsByOwnerId_FiltersByState() {
+        User owner = createUser("Owner", "owner@example.com");
+        User booker = createUser("Booker", "booker@example.com");
+        Item item = createItem(owner, "Drill");
+        Booking booking = createBooking(item, booker);
+
+        Long userId = owner.getId();
+
+        assertEquals(1, bookingService
+                .getAllBookingsByOwnerId(userId, "FUTURE").size());
+
+        assertEquals(1, bookingService
+                .getAllBookingsByOwnerId(userId, "WAITING").size());
+
+        assertTrue(bookingService
+                .getAllBookingsByOwnerId(userId, "CURRENT").isEmpty());
+
+        assertTrue(bookingService
+                .getAllBookingsByOwnerId(userId, "PAST").isEmpty());
+
+        assertTrue(bookingService
+                .getAllBookingsByOwnerId(userId, "REJECTED").isEmpty());
+
+        booking.setStatus(BookingStatus.REJECTED);
+        bookingRepository.save(booking);
+
+        assertEquals(1, bookingService
+                .getAllBookingsByOwnerId(userId, "REJECTED").size());
+
+        assertTrue(bookingService
+                .getAllBookingsByOwnerId(userId, "WAITING").isEmpty());
     }
 }
