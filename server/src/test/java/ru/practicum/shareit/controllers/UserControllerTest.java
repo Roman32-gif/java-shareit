@@ -111,12 +111,7 @@ public class UserControllerTest {
 
     @Test
     void addUser_WithBlankName_ReturnsBadRequest() throws Exception {
-        String json = """
-            {
-                "name": "",
-                "email": "test@example.com"
-            }
-            """;
+        String json = "{\"name\":\"\",\"email\":\"test@example.com\"}";
 
         mockMvc.perform(post("/users")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -127,12 +122,7 @@ public class UserControllerTest {
 
     @Test
     void addUser_WithInvalidEmail_ReturnsBadRequest() throws Exception {
-        String json = """
-            {
-                "name": "Test User",
-                "email": "invalid-email"
-            }
-            """;
+        String json = "{\"name\":\"Test User\",\"email\":\"invalid-email\"}";
 
         mockMvc.perform(post("/users")
                         .contentType(MediaType.APPLICATION_JSON)

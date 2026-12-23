@@ -122,11 +122,7 @@ public class ItemRequestControllerTest {
 
     @Test
     void createRequest_WithBlankDescription_ReturnsBadRequest() throws Exception {
-        String json = """
-            {
-                "description": ""
-            }
-            """;
+        String json = "{\"description\":\"\"}";
 
         mockMvc.perform(post("/requests")
                         .header("X-Sharer-User-Id", 1L)

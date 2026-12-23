@@ -156,13 +156,7 @@ public class ItemControllerTest {
 
     @Test
     void addNewItem_WithBlankName_ReturnsBadRequest() throws Exception {
-        String json = """
-            {
-                "name": "",
-                "description": "Test description",
-                "available": true
-            }
-            """;
+        String json = "{\"name\":\"\",\"description\":\"Test description\",\"available\":true}";
 
         mockMvc.perform(post("/items")
                         .header("X-Sharer-User-Id", 1L)
@@ -174,13 +168,7 @@ public class ItemControllerTest {
 
     @Test
     void addNewItem_WithBlankDescription_ReturnsBadRequest() throws Exception {
-        String json = """
-            {
-                "name": "Test item",
-                "description": "",
-                "available": true
-            }
-            """;
+        String json = "{\"name\":\"Test item\",\"description\":\"\",\"available\":true}";
 
         mockMvc.perform(post("/items")
                         .header("X-Sharer-User-Id", 1L)
@@ -192,11 +180,7 @@ public class ItemControllerTest {
 
     @Test
     void addComment_WithBlankText_ReturnsBadRequest() throws Exception {
-        String json = """
-            {
-                "text": ""
-            }
-            """;
+        String json = "{\"text\":\"\"}";
 
         mockMvc.perform(post("/items/1/comment")
                         .header("X-Sharer-User-Id", 1L)

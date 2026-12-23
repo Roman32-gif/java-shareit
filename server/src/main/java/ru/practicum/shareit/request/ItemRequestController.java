@@ -14,7 +14,7 @@ import java.util.List;
 @Validated
 public class ItemRequestController {
     private final ItemRequestService itemRequestService;
-    private final static String USER_ID_HEADER = "X-Sharer-User-Id";
+    private static final String USER_ID_HEADER = "X-Sharer-User-Id";
 
     @PostMapping
     public ItemRequestDto createRequest(@RequestHeader(USER_ID_HEADER) Long userId,

@@ -154,12 +154,7 @@ public class BookingControllerTest {
 
     @Test
     void create_WithNullItemId_ReturnsBadRequest() throws Exception {
-        String json = """
-            {
-                "start": "2027-01-10T10:00:00",
-                "end": "2027-01-11T10:00:00"
-            }
-            """;
+        String json = "{\"start\":\"2027-01-10T10:00:00\",\"end\":\"2027-01-11T10:00:00\"}";
 
         mockMvc.perform(post("/bookings")
                         .header("X-Sharer-User-Id", 1L)
@@ -171,12 +166,7 @@ public class BookingControllerTest {
 
     @Test
     void create_WithNullStartDate_ReturnsBadRequest() throws Exception {
-        String json = """
-            {
-                "itemId": 1,
-                "end": "2027-01-11T10:00:00"
-            }
-            """;
+        String json = "{\"itemId\":1,\"end\":\"2027-01-11T10:00:00\"}";
 
         mockMvc.perform(post("/bookings")
                         .header("X-Sharer-User-Id", 1L)
@@ -188,13 +178,7 @@ public class BookingControllerTest {
 
     @Test
     void create_WithPastEndDate_ReturnsBadRequest() throws Exception {
-        String json = """
-            {
-                "itemId": 1,
-                "start": "2020-01-10T10:00:00",
-                "end": "2020-01-11T10:00:00"
-            }
-            """;
+        String json = "{\"itemId\":1,\"start\":\"2020-01-10T10:00:00\",\"end\":\"2020-01-11T10:00:00\"}";
 
         mockMvc.perform(post("/bookings")
                         .header("X-Sharer-User-Id", 1L)
